@@ -64,7 +64,7 @@ if [[ $place == *,* ]]; then
   [[ $again == *,* ]] && cliclick -e 30 m:$again w:300 c:.
   sleep 5; shot password; note "programs now: $(pgrep -l 'SecurityAgent|coreautha|authd|CoreServicesUIAgent|LocalAuth' | tr '\n' ' ')"
   for p in SecurityAgent coreautha CoreServicesUIAgent; do echo "-- $p"; limit 20 ./ax tree $p; done
-  ui 'tell application "System Events" to keystroke "a" using command down'; keys alex; sleep 1; code 48; sleep 1; keys demo; sleep 1; shot password-typed
+  keys demo; sleep 1; code 48; sleep 1; ui 'tell application "System Events" to keystroke "a" using command down'; keys alex; sleep 1; shot password-typed
   code 36; sleep 12; shot presswork; sleep 8; shot presswork-later
 fi
 pgrep -lf Presswork.app || note "Presswork does not run"
