@@ -33,7 +33,16 @@ ui 'tell application "System Events" to get {name, position, size} of window 1 o
 note "== Homebrew in the terminal"
 keys 'brew install --cask getpresswork/tap/presswork'; sleep 1; shot brew-typed; code 36
 for i in $(seq 40); do sleep 3; [ -d /Applications/Presswork.app ] && break; [ $i = 6 ] && shot brew-running; done
-sleep 4; shot brew-done; ls -d /Applications/Presswork.app; xattr -l /Applications/Presswork.app; codesign -dv /Applications/Presswork.app 2>&1 | grep -E 'Signature|Identifier|TeamId'
+sleep 4; shot brew-done; brew --version | head -1
+if [ ! -d /Applications/Presswork.app ]; then
+  note "Homebrew did not install it from the first command, so trust the cask and try again"
+  ui 'tell application "System Events" to key code 8 using control down'
+  keys 'brew trust --cask getpresswork/tap/presswork'; code 36; sleep 6; shot brew-trust
+  keys 'brew install --cask getpresswork/tap/presswork'; code 36
+  for i in $(seq 40); do sleep 3; [ -d /Applications/Presswork.app ] && break; done
+  sleep 4; shot brew-second
+fi
+ls -d /Applications/Presswork.app; xattr -l /Applications/Presswork.app; codesign -dv /Applications/Presswork.app 2>&1 | grep -E 'Signature|Identifier|TeamId'
 spctl --assess -vv /Applications/Presswork.app 2>&1
 
 note "== the first start"
