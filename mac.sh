@@ -45,7 +45,8 @@ fi
 ls -d $app; xattr -p com.apple.quarantine $app; codesign -dv $app 2>&1 | grep Signature
 
 note "== the first start"
-open $app; note "open exit $?"; sleep 8; shot stopped; windows
+(open $app 2>&1; note "open exit $?") &
+sleep 9; shot stopped; windows
 ui 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Done" of window 1'; sleep 2; shot after-done
 
 note "== Open Anyway"
