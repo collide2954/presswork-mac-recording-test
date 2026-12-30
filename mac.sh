@@ -20,6 +20,7 @@ displayplacer "id:$id res:1920x1080 hz:60 color_depth:7 enabled:true scaling:off
 sudo scutil --set HostName mac; sudo chsh -s /bin/zsh runner
 sudo sysadminctl -addUser alex -fullName Alex -password demo -admin 2>&1 | tail -1
 dscl . -authonly alex demo && note "the test user works"
+swiftc -O -o ax ax.swift 2>&1 | tail -5; note "tool exit $?"; ls -la ax
 sleep 2; shot desktop
 
 if [ "$way" = brew ]; then
@@ -51,34 +52,20 @@ ui 'tell application "System Events" to tell process "CoreServicesUIAgent" to cl
 
 note "== Open Anyway"
 open 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension'; sleep 6
-cat > find.applescript <<'A'
-tell application "System Events" to tell process "System Settings"
-  set frontmost to true
-  set names to ""
-  repeat with e in (entire contents of window 1)
-    try
-      if role of e is "AXScrollArea" then set value of scroll bar 1 of e to 1.0
-    end try
-  end repeat
-  delay 1
-  repeat with e in (entire contents of window 1)
-    try
-      if role of e is "AXButton" then
-        set names to names & name of e & "; "
-        if name of e contains "Open Anyway" then return (position of e) & (size of e)
-      end if
-    end try
-  end repeat
-  return "no button. Seen: " & names
-end tell
-A
-place=$(limit 120 osascript find.applescript 2>&1); note "button: $place"; shot settings
-set -- $(echo "$place" | tr -d ' ' | tr ',' ' ')
-if [ $# = 4 ]; then
-  cliclick m:$(($1 + $3 / 2)),$(($2 + $4 / 2)) w:300 c:.; sleep 4; shot asked-again; windows
-  ui 'tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open Anyway" of window 1'; sleep 4; shot password; windows
-  ui 'tell application "System Events" to keystroke "a" using command down'; keys alex; code 48; sleep 1; keys demo; sleep 1; shot password-typed
-  code 36; sleep 12; shot presswork; windows
+note "programs before: $(pgrep -l 'SecurityAgent|coreautha|authd|CoreServicesUIAgent' | tr '\n' ' ')"
+at=$(ui 'tell application "System Events" to tell process "System Settings" to get {position, size} of window 1' | tr -d ' '); IFS=, read x y w h <<< "$at"; note "settings window $at"
+cliclick m:$((x + w * 2 / 3)),$((y + h * 2 / 3)); ./ax wheel -60; sleep 2; shot settings
+place=$(limit 30 ./ax find "System Settings" "Open Anyway"); note "button: $place"
+case $place in *,*) ;; *) limit 30 ./ax tree "System Settings" | tail -40;; esac
+if [[ $place == *,* ]]; then
+  cliclick -e 30 m:$place w:300 c:.; sleep 4; shot asked-again
+  limit 20 ./ax tree CoreServicesUIAgent
+  again=$(limit 20 ./ax find CoreServicesUIAgent "Open Anyway"); note "second button: $again"
+  [[ $again == *,* ]] && cliclick -e 30 m:$again w:300 c:.
+  sleep 5; shot password; note "programs now: $(pgrep -l 'SecurityAgent|coreautha|authd|CoreServicesUIAgent|LocalAuth' | tr '\n' ' ')"
+  for p in SecurityAgent coreautha CoreServicesUIAgent; do echo "-- $p"; limit 20 ./ax tree $p; done
+  ui 'tell application "System Events" to keystroke "a" using command down'; keys alex; sleep 1; code 48; sleep 1; keys demo; sleep 1; shot password-typed
+  code 36; sleep 12; shot presswork; sleep 8; shot presswork-later
 fi
 pgrep -lf Presswork.app || note "Presswork does not run"
 note "== end"
