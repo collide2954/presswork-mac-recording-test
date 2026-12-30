@@ -65,7 +65,24 @@ if [[ $place == *,* ]]; then
   sleep 5; shot password; note "programs now: $(pgrep -l 'SecurityAgent|coreautha|authd|CoreServicesUIAgent|LocalAuth' | tr '\n' ' ')"
   for p in SecurityAgent coreautha CoreServicesUIAgent; do echo "-- $p"; limit 20 ./ax tree $p; done
   keys demo; sleep 1; code 48; sleep 1; ui 'tell application "System Events" to keystroke "a" using command down'; keys alex; sleep 1; shot password-typed
-  code 36; sleep 12; shot presswork; sleep 8; shot presswork-later
+  asks() { limit 15 ./ax tree coreautha | grep -q PasscodeDialog; }
+  ok=$(limit 15 ./ax find coreautha OK); note "OK button: $ok"
+  cliclick -e 30 m:$ok w:400 c:.; sleep 1; shot ok-clicked; sleep 7
+  if asks; then
+    note "the window stays after a click on OK"
+    code 48; sleep 1; ui 'tell application "System Events" to keystroke "a" using command down'; keys demo; sleep 1; shot password-second; code 36; sleep 8
+    asks && note "the window stays after Return in the password box" || note "Return in the password box works"
+  else note "a click on OK works"; fi
+  shot after-password
+  log show --last 1m --style compact --predicate 'process == "coreautha" OR process == "coreauthd" OR process == "authd" OR process == "opendirectoryd"' 2>/dev/null | grep -i -E 'fail|deni|error|succe|alex|valid|verif|reject|synth|untrusted' | cut -c1-260 | tail -30
+fi
+sleep 8; shot presswork
+limit 20 ./ax tree presswork | head -20
+if ! limit 20 ./ax tree presswork | grep -q AXWindow; then
+  note "== only a test of the program: start it on this Mac without the warning"
+  c=$(limit 15 ./ax find coreautha Cancel); [[ $c == *,* ]] && cliclick m:$c w:300 c:.; sleep 2
+  pkill -x presswork; sleep 1; xattr -d com.apple.quarantine $app; (open $app 2>&1; note "open exit $?") &
+  sleep 14; shot program-only; limit 20 ./ax tree presswork | head -20
 fi
 pgrep -lf Presswork.app || note "Presswork does not run"
 note "== end"
